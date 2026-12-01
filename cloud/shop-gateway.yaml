@@ -1,0 +1,49 @@
+openapi: 3.0.0
+info:
+  title: kanavka-shop
+  version: 3.1.0
+# Витрина для покупателей: та же функция, но с пометкой site: shop — функция отдаёт сайт магазина
+# и публичный каталог. Исключение — папка /sklad/: там приложение склада (вход по паролю, как на шлюзе kanavka),
+# чтобы склад и витрина жили на одном домене kanavka.store (у Яндекса лимит — один свой домен на облако).
+paths:
+  # свои фото пластинок — прямо из бакета Object Storage (папка photos/): функция на это время не тратится
+  /photo/{file}:
+    get:
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: string
+      x-yc-apigateway-integration:
+        type: object_storage
+        bucket: __BUCKET__
+        object: 'photos/{file}'
+        service_account_id: __SA_ID__
+  /:
+    x-yc-apigateway-any-method:
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: __FUNCTION_ID__
+        tag: $latest
+        service_account_id: __SA_ID__
+        payload_format_version: '0.1'
+        context:
+          site: shop
+  /{proxy+}:
+    x-yc-apigateway-any-method:
+      parameters:
+        - name: proxy
+          in: path
+          required: false
+          schema:
+            type: string
+            default: '-'
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: __FUNCTION_ID__
+        tag: $latest
+        service_account_id: __SA_ID__
+        payload_format_version: '0.1'
+        context:
+          site: shop
